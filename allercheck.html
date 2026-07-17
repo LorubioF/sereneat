@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Sereneat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f0f4f1;
+      --card: #ffffff;
+      --primary: #1C6B50;
+      --primary-light: #EBF2EE;
+      --safe: #1C6B50;
+      --safe-bg: #d1fadf;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --text: #0d1f18;
+      --text-muted: #5B7A6A;
+      --border: #d8ebe2;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0 2px 12px rgba(0,0,0,0.07);
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    /* ── HEADER ── */
+    .header {
+      background: #0B1E15;
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .header-top { display: flex; align-items: center; gap: 12px; }
+    .logo-wordmark {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 24px;
+      font-weight: 500;
+      color: white;
+      letter-spacing: -0.4px;
+      line-height: 1.1;
+    }
+    .logo-wordmark span { color: #6DD5AB; }
+    .logo-tagline { font-size: 11px; color: #367D5B; letter-spacing: 0.15em; margin-top: 1px; }
+
+    /* ── TABS ── */
+    .tabs {
+      display: flex;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 72px;
+      z-index: 9;
+    }
+    .tab {
+      flex: 1; padding: 12px 8px;
+      border: none; background: none;
+      font-size: 13px; font-weight: 600; color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    /* ── CONTENT ── */
+    .content { flex: 1; padding: 16px; overflow-y: auto; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ── SUMMARY BAR ── */
+    .summary-bar {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow);
+      border: 2px solid var(--border);
+      transition: border-color 0.2s;
+    }
+    .summary-bar.has-items { border-color: var(--primary); }
+    .summary-count {
+      font-size: 26px; font-weight: 800;
+      color: var(--primary); line-height: 1; flex-shrink: 0;
+    }
+    .summary-info { flex: 1; min-width: 0; }
+    .summary-label { font-size: 12px; color: var(--text-muted); }
+    .summary-names {
+      font-size: 12px; color: var(--text-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    /* ── CATEGORY ACCORDION ── */
+    .category {
+      background: var(--card);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .category-header {
+      display: flex;
+      align-items: center;
+      padding: 14px 16px;
+      cursor: pointer;
+      gap: 10px;
+      user-select: none;
+      transition: background 0.15s;
+    }
+    .category-header:hover { background: #f8fafc; }
+    .cat-icon { font-size: 22px; flex-shrink: 0; }
+    .cat-info { flex: 1; min-width: 0; }
+    .cat-label { font-size: 14px; font-weight: 700; }
+    .cat-sub { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+    .cat-badge {
+      font-size: 12px; font-weight: 700;
+      padding: 3px 9px; border-radius: 20px;
+      background: var(--border); color: var(--text-muted);
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+    .cat-badge.active { background: var(--primary-light); color: var(--primary); }
+    .cat-chevron {
+      color: var(--text-muted); flex-shrink: 0;
+      transition: transform 0.25s;
+      font-size: 12px;
+    }
+    .category.open .cat-chevron { transform: rotate(180deg); }
+
+    .category-body {
+      display: none;
+      padding: 0 14px 14px;
+      border-top: 1px solid var(--border);
+    }
+    .category.open .category-body { display: block; }
+
+    .cat-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      padding: 10px 2px 8px;
+    }
+    .btn-cat-action {
+      font-size: 12px; font-weight: 600;
+      color: var(--primary); background: none;
+      border: none; cursor: pointer; padding: 0;
+    }
+    .btn-cat-action:hover { text-decoration: underline; }
+
+    /* ── CHIPS ── */
+    .chip-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .chip {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px; font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex; align-items: center; gap: 7px;
+      user-select: none;
+    }
+    .chip:hover { border-color: var(--primary); }
+    .chip.selected {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .chip-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .chip.selected .chip-dot { background: var(--primary); border-color: var(--primary); }
+    .chip-lbl { line-height: 1.3; }
+
+    /* ── CUSTOM ALLERGEN ── */
+    .custom-section {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .custom-section h3 { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+    .input-row { display: flex; gap: 8px; }
+    .input-row input {
+      flex: 1; padding: 10px 14px;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 14px; outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-row input:focus { border-color: var(--primary); }
+    .btn-add {
+      padding: 10px 16px;
+      background: var(--primary); color: white;
+      border: none; border-radius: var(--radius-sm);
+      font-size: 13px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn-add:hover { opacity: 0.9; }
+    .custom-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .custom-tag {
+      background: var(--primary-light); color: var(--primary);
+      border: 1px solid var(--primary);
+      border-radius: 20px; padding: 4px 10px;
+      font-size: 12px; font-weight: 600;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .custom-tag .remove { cursor: pointer; font-size: 14px; opacity: 0.7; }
+    .custom-tag .remove:hover { opacity: 1; }
+
+    /* ── SCANNER TAB ── */
+    .scan-hint {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      font-size: 13px; color: var(--text-muted); line-height: 1.5;
+      border-left: 3px solid var(--primary);
+    }
+    .scan-hint strong { color: var(--text); }
+
+    .scanner-box {
+      background: var(--card);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    #reader { width: 100%; }
+    .scanner-status {
+      padding: 8px 16px; font-size: 13px; font-weight: 600; text-align: center;
+    }
+    .scanner-status.scanning { color: var(--primary); }
+    .scanner-status.idle { color: var(--text-muted); }
+    .scanner-controls { padding: 12px 16px; display: flex; gap: 10px; }
+    .btn-scan {
+      flex: 1; padding: 13px;
+      background: var(--primary); color: white;
+      border: none; border-radius: var(--radius-sm);
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .btn-scan:hover { opacity: 0.9; }
+    .btn-stop {
+      padding: 13px 16px;
+      background: #f1f5f9; color: var(--text);
+      border: none; border-radius: var(--radius-sm);
+      font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .btn-stop:hover { background: var(--border); }
+
+    .manual-section {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .manual-section h3 {
+      font-size: 13px; font-weight: 700;
+      color: var(--text-muted); margin-bottom: 10px;
+    }
+
+    /* ── LOADER ── */
+    .loader {
+      display: none;
+      flex-direction: column; align-items: center; gap: 12px;
+      padding: 24px;
+      background: var(--card); border-radius: var(--radius);
+      margin-bottom: 14px; box-shadow: var(--shadow);
+    }
+    .loader.show { display: flex; }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader p { font-size: 14px; color: var(--text-muted); }
+
+    /* ── ERROR ── */
+    .error-card {
+      display: none;
+      background: #fff7ed; border: 1px solid #fed7aa;
+      border-radius: var(--radius);
+      padding: 14px 16px; margin-bottom: 14px;
+      font-size: 13px; color: #9a3412;
+    }
+    .error-card.show { display: block; }
+
+    /* ── NO ALLERGENS ── */
+    .no-allergens-warn {
+      display: none;
+      background: var(--warn-bg); border: 1px solid #fcd34d;
+      border-radius: var(--radius);
+      padding: 12px 14px; margin-bottom: 14px;
+      font-size: 13px; color: #78350f;
+    }
+    .no-allergens-warn.show { display: block; }
+
+    /* ── RESULT ── */
+    .result-card {
+      display: none;
+      background: var(--card);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .result-card.show { display: block; }
+    .result-banner {
+      padding: 16px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .result-banner.safe { background: var(--safe-bg); }
+    .result-banner.danger { background: var(--danger-bg); }
+    .result-banner.warn { background: var(--warn-bg); }
+    .result-icon { font-size: 32px; flex-shrink: 0; }
+    .result-title { font-size: 18px; font-weight: 800; }
+    .result-banner.safe .result-title { color: var(--safe); }
+    .result-banner.danger .result-title { color: var(--danger); }
+    .result-banner.warn .result-title { color: var(--warn); }
+    .result-subtitle { font-size: 13px; margin-top: 2px; }
+    .result-banner.safe .result-subtitle { color: #15803d; }
+    .result-banner.danger .result-subtitle { color: #b91c1c; }
+    .result-banner.warn .result-subtitle { color: #92400e; }
+    .result-body { padding: 16px; }
+    .product-name { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+    .product-barcode { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; font-family: monospace; }
+    .product-image {
+      width: 80px; height: 80px; object-fit: contain;
+      border-radius: 8px; border: 1px solid var(--border);
+      float: right; margin: 0 0 8px 12px;
+    }
+    .allergen-found-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 8px;
+      margin-bottom: 6px; font-size: 13px; font-weight: 600;
+    }
+    .allergen-found-item.danger { background: var(--danger-bg); color: var(--danger); }
+    .allergen-found-item.warn { background: var(--warn-bg); color: var(--warn); }
+    .ingredients-box {
+      margin-top: 14px; padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .ingredients-label {
+      font-size: 12px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--text-muted); margin-bottom: 6px;
+    }
+    .ingredients-text { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+    .clearfix::after { content: ''; display: table; clear: both; }
+
+    /* ── CUSTOM CHIP (viola tratteggiato) ── */
+    .chip-custom {
+      border-color: #a78bfa;
+      border-style: dashed;
+    }
+    .chip-custom:hover { border-color: #7c3aed; }
+    .chip-custom.selected {
+      border-color: #7c3aed;
+      border-style: dashed;
+      background: #f5f3ff;
+      color: #6d28d9;
+      font-weight: 700;
+    }
+    .chip-custom.selected .chip-dot { background: #7c3aed; border-color: #7c3aed; }
+    .chip-custom-badge {
+      font-size: 9px; font-weight: 800;
+      color: #a78bfa; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-left: auto;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .chip-custom.selected .chip-custom-badge { color: #7c3aed; }
+    .chip-del {
+      color: #c4b5fd; cursor: pointer;
+      font-size: 15px; line-height: 1;
+      padding-left: 2px; flex-shrink: 0;
+    }
+    .chip-del:hover { color: #7c3aed; }
+
+    /* ── CUSTOM SECTION ── */
+    .custom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .custom-grid input, .custom-grid select {
+      padding: 10px 12px;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 14px; outline: none;
+      transition: border-color 0.2s;
+      background: white; color: var(--text);
+      width: 100%;
+    }
+    .custom-grid input:focus, .custom-grid select:focus { border-color: #a78bfa; }
+    .custom-hint {
+      font-size: 12px; color: var(--text-muted);
+      margin-top: 4px; line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-top">
+      <svg width="44" height="44" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
+        <rect x="0" y="0" width="80" height="80" rx="20" fill="#1C6B50"/>
+        <line x1="25" y1="18" x2="25" y2="45" stroke="white" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="40" y1="13" x2="40" y2="45" stroke="white" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="55" y1="18" x2="55" y2="45" stroke="white" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M25,45 Q25,53 40,54" stroke="white" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+        <path d="M55,45 Q55,53 40,54" stroke="white" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+        <line x1="40" y1="54" x2="40" y2="67" stroke="white" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M40,67 Q40,77 54,79" stroke="white" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+      </svg>
+      <div>
+        <div class="logo-wordmark">Seren<span>eat</span></div>
+        <div class="logo-tagline">mangia sereno.</div>
+      </div>
+      <div id="sync-dot" title="In attesa di sync" style="width:8px;height:8px;border-radius:50%;background:#2A6B4E;margin-left:auto;flex-shrink:0;transition:background 0.4s"></div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('allergie', this)">⚠️ Le mie allergie</button>
+    <button class="tab" onclick="showTab('scansiona', this)">📷 Scansiona</button>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- ─── TAB ALLERGIE ─── -->
+    <div id="tab-allergie" class="panel active">
+
+      <!-- Summary -->
+      <div class="summary-bar" id="summary-bar">
+        <div class="summary-count" id="summary-count">0</div>
+        <div class="summary-info">
+          <div class="summary-label">allergeni selezionati</div>
+          <div class="summary-names" id="summary-names">Nessuno ancora — seleziona dalle categorie qui sotto</div>
+        </div>
+      </div>
+
+      <!-- Categories -->
+      <div id="categories-container"></div>
+
+      <!-- Custom allergen -->
+      <div class="custom-section">
+        <h3>➕ Aggiungi allergene personalizzato</h3>
+        <div class="custom-grid">
+          <input type="text" id="custom-input" placeholder="Nome allergene…" maxlength="40"
+                 onkeydown="if(event.key==='Enter') addCustomAllergen()" />
+          <select id="custom-cat-select">
+            <option value="" disabled selected>Scegli categoria…</option>
+          </select>
+        </div>
+        <button class="btn-add" style="width:100%" onclick="addCustomAllergen()">Aggiungi alla categoria</button>
+        <p class="custom-hint">✎ L'allergene apparirà nella categoria scelta con bordo viola tratteggiato.</p>
+      </div>
+
+    </div>
+
+    <!-- ─── TAB SCANSIONA ─── -->
+    <div id="tab-scansiona" class="panel">
+
+      <div class="no-allergens-warn" id="no-allergens-warn">
+        ⚠️ <strong>Attenzione:</strong> non hai selezionato nessun allergene. Vai nella tab "Le mie allergie" prima di scansionare.
+      </div>
+
+      <div class="scan-hint">
+        <strong>Come funziona:</strong> premi "Avvia scanner", inquadra il codice a barre e Sereneat controllerà gli allergeni tramite <strong>Open Food Facts</strong>.
+      </div>
+
+      <div class="scanner-box">
+        <div id="reader"></div>
+        <div class="scanner-status idle" id="scanner-status">Scanner inattivo</div>
+        <div class="scanner-controls">
+          <button class="btn-scan" id="btn-scan" onclick="startScanner()">📷 Avvia scanner</button>
+          <button class="btn-stop" id="btn-stop" onclick="stopScanner()" style="display:none">✕ Ferma</button>
+        </div>
+      </div>
+
+      <div class="manual-section">
+        <h3>🔢 Oppure inserisci il codice manualmente</h3>
+        <div class="input-row">
+          <input type="text" id="manual-barcode" placeholder="es. 3017620422003"
+                 inputmode="numeric"
+                 onkeydown="if(event.key==='Enter') lookupManual()" />
+          <button class="btn-add" onclick="lookupManual()">Cerca</button>
+        </div>
+      </div>
+
+      <div class="loader" id="loader">
+        <div class="spinner"></div>
+        <p>Ricerca prodotto in corso…</p>
+      </div>
+
+      <div class="error-card" id="error-card"></div>
+
+      <div class="result-card" id="result-card">
+        <div class="result-banner" id="result-banner">
+          <div class="result-icon" id="result-icon"></div>
+          <div>
+            <div class="result-title" id="result-title"></div>
+            <div class="result-subtitle" id="result-subtitle"></div>
+          </div>
+        </div>
+        <div class="result-body clearfix">
+          <img class="product-image" id="product-image" src="" alt="" style="display:none" />
+          <div class="product-name" id="product-name"></div>
+          <div class="product-barcode" id="product-barcode"></div>
+          <div id="allergen-found-list"></div>
+          <div class="ingredients-box" id="ingredients-box" style="display:none">
+            <div class="ingredients-label">Ingredienti</div>
+            <div class="ingredients-text" id="ingredients-text"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- end content -->
+</div><!-- end app -->
+
+<script>
+// ─── DATI ────────────────────────────────────────────────────────────────────
+const CATEGORIES = [
+  {
+    id: 'cereali',
+    label: 'Cereali e glutine',
+    icon: '🌾',
+    allergens: [
+      { id: 'oats',    label: 'Avena',              tags: ['en:oats',   'en:gluten'], terms: ['avena','oats','avoine'] },
+      { id: 'wheat',   label: 'Frumento / Grano',   tags: ['en:wheat',  'en:gluten'], terms: ['frumento','grano','wheat','froment'] },
+      { id: 'gluten',  label: 'Glutine (generico)', tags: ['en:gluten'],              terms: [] },
+      { id: 'kamut',   label: 'Kamut',              tags: ['en:kamut',  'en:gluten'], terms: ['kamut','khorasan'] },
+      { id: 'barley',  label: 'Orzo',               tags: ['en:barley', 'en:gluten'], terms: ['orzo','barley','orge'] },
+      { id: 'rye',     label: 'Segale',             tags: ['en:rye',    'en:gluten'], terms: ['segale','rye','seigle'] },
+      { id: 'spelt',   label: 'Spelta / Farro',     tags: ['en:spelt',  'en:gluten'], terms: ['spelta','farro','spelt','épeautre'] },
+    ]
+  },
+  {
+    id: 'latticini',
+    label: 'Latticini & Uova',
+    icon: '🥛',
+    allergens: [
+      { id: 'milk',    label: 'Latte',    tags: ['en:milk'],              terms: ['latte','lait','milk','milch','latticini','formaggio','burro','panna','yogurt','ricotta','caseina','siero di latte','whey','casein'] },
+      { id: 'lactose', label: 'Lattosio', tags: ['en:milk','en:lactose'], terms: ['lattosio','lactose'] },
+      { id: 'eggs',    label: 'Uova',     tags: ['en:eggs'],              terms: ['uovo','uova','egg','eggs','oeuf','albumina','albume','tuorlo'] },
+    ]
+  },
+  {
+    id: 'mare',
+    label: 'Pesce & Frutti di mare',
+    icon: '🐟',
+    allergens: [
+      { id: 'crustaceans', label: 'Crostacei', tags: ['en:crustaceans'], terms: ['crostacei','gambero','gamberetto','aragosta','astice','granchio','scampo','shrimp','crab','lobster','prawn'] },
+      { id: 'molluscs',    label: 'Molluschi', tags: ['en:molluscs'],    terms: ['molluschi','cozza','vongola','polpo','calamaro','seppia','ostrica','lumaca','mussel','oyster','squid','clam'] },
+      { id: 'fish',        label: 'Pesce',     tags: ['en:fish'],        terms: ['pesce','fish','poisson','merluzzo','salmone','tonno','trota','orata','branzino','acciuga','alice','sardina','sgombro','baccalà','halibut','tilapia','pangasio'] },
+    ]
+  },
+  {
+    id: 'fruttasecca',
+    label: 'Frutta a guscio & Legumi',
+    icon: '🌰',
+    allergens: [
+      { id: 'cashews',     label: 'Anacardi',               tags: ['en:cashews','en:nuts'],        terms: ['anacardo','anacardi','cashew'] },
+      { id: 'peanuts',     label: 'Arachidi',               tags: ['en:peanuts'],                  terms: ['arachide','arachidi','arachis','peanut','cacahuète','burro di arachidi'] },
+      { id: 'chickpeas',   label: 'Ceci',                   tags: [],                              terms: ['cece','ceci','chickpea','pois chiche','garbanzo'] },
+      { id: 'beans',       label: 'Fagioli / Borlotti',     tags: [],                              terms: ['fagiolo','fagioli','borlotti','cannellini','beans','haricots','fagiolino'] },
+      { id: 'fava',        label: 'Fave',                   tags: ['en:broad-beans'],              terms: ['fava','fave','broad bean','broad beans','fève','fèves'] },
+      { id: 'nuts',        label: 'Frutta a guscio (gen.)', tags: ['en:nuts'],                     terms: [] },
+      { id: 'lentils',     label: 'Lenticchie',             tags: [],                              terms: ['lenticchia','lenticchie','lentil','lentille'] },
+      { id: 'lupin',       label: 'Lupini',                 tags: ['en:lupin'],                    terms: ['lupino','lupini','lupin'] },
+      { id: 'almonds',     label: 'Mandorle',               tags: ['en:almonds','en:nuts'],        terms: ['mandorla','mandorle','almond','amande'] },
+      { id: 'hazelnuts',   label: 'Nocciole',               tags: ['en:hazelnuts','en:nuts'],      terms: ['nocciola','nocciole','hazelnut','noisette'] },
+      { id: 'walnuts',     label: 'Noci',                   tags: ['en:walnuts','en:nuts'],        terms: ['noce','noci','walnut','noix'] },
+      { id: 'brazil-nuts', label: 'Noci del Brasile',       tags: ['en:brazil-nuts','en:nuts'],   terms: ['noce del brasile','brazil nut'] },
+      { id: 'macadamia',   label: 'Noci Macadamia',         tags: ['en:macadamia-nuts','en:nuts'],terms: ['macadamia'] },
+      { id: 'pecans',      label: 'Noci pecan',             tags: ['en:pecans','en:nuts'],         terms: ['pecan'] },
+      { id: 'peas',        label: 'Piselli',                tags: [],                              terms: ['pisello','piselli','peas','petits pois'] },
+      { id: 'pistachios',  label: 'Pistacchi',              tags: ['en:pistachios','en:nuts'],     terms: ['pistacchio','pistacchi','pistachio'] },
+      { id: 'soybeans',    label: 'Soia',                   tags: ['en:soybeans'],                 terms: ['soia','soy','soya','tofu','edamame','miso','tempeh'] },
+    ]
+  },
+  {
+    id: 'frutta',
+    label: 'Frutta fresca',
+    icon: '🍎',
+    allergens: [
+      { id: 'orange',      label: 'Agrumi (arancia, mandarino, pompelmo)', tags: [], terms: ['arancia','arance','mandarino','clementine','pompelmo','orange','mandarine','grapefruit','bergamotto','cedro','agrumi'] },
+      { id: 'apricot',     label: 'Albicocca',         tags: [], terms: ['albicocca','albicocche','apricot','abricot'] },
+      { id: 'pineapple',   label: 'Ananas',            tags: [], terms: ['ananas','pineapple'] },
+      { id: 'watermelon',  label: 'Anguria',           tags: [], terms: ['anguria','cocomero','watermelon'] },
+      { id: 'avocado',     label: 'Avocado',           tags: [], terms: ['avocado','avocato'] },
+      { id: 'banana',      label: 'Banana',            tags: [], terms: ['banana','banane'] },
+      { id: 'cherry',      label: 'Ciliegia',          tags: [], terms: ['ciliegia','ciliegie','cherry','cerise','amarena'] },
+      { id: 'coconut',     label: 'Cocco',             tags: [], terms: ['cocco','noce di cocco','coconut','kokos'] },
+      { id: 'fig',         label: 'Fico',              tags: [], terms: ['fico','fichi','fig','figue'] },
+      { id: 'strawberry',  label: 'Fragola',           tags: [], terms: ['fragola','fragole','strawberry','fraise'] },
+      { id: 'kiwi',        label: 'Kiwi',              tags: [], terms: ['kiwi','actinidia'] },
+      { id: 'raspberry',   label: 'Lampone',           tags: [], terms: ['lampone','lamponi','raspberry','framboise'] },
+      { id: 'lemon',       label: 'Limone / Lime',     tags: [], terms: ['limone','lime','lemon','citron','succo di limone'] },
+      { id: 'lychee',      label: 'Litchi',            tags: [], terms: ['litchi','lychee'] },
+      { id: 'mango',       label: 'Mango',             tags: [], terms: ['mango','mangifera'] },
+      { id: 'apple',       label: 'Mela',              tags: [], terms: ['mela','mele','apple','pomme','apfel'] },
+      { id: 'pomegranate', label: 'Melograno',         tags: [], terms: ['melograno','melagrana','pomegranate','grenade'] },
+      { id: 'melon',       label: 'Melone',            tags: [], terms: ['melone','melon','cantalupo','honeydew'] },
+      { id: 'blueberry',   label: 'Mirtillo',          tags: [], terms: ['mirtillo','mirtilli','blueberry','myrtille'] },
+      { id: 'blackberry',  label: 'Mora',              tags: [], terms: ['mora di rovo','more di rovo','blackberry','mûre'] },
+      { id: 'papaya',      label: 'Papaya',            tags: [], terms: ['papaya','papaia'] },
+      { id: 'pear',        label: 'Pera',              tags: [], terms: ['pera','pere','pear','poire'] },
+      { id: 'peach',       label: 'Pesca / Nettarina', tags: [], terms: ['pesca','pesche','peach','nectarine','pêche'] },
+      { id: 'plum',        label: 'Prugna / Susina',   tags: [], terms: ['prugna','prugne','susina','plum','prune','prugnola'] },
+      { id: 'grape',       label: 'Uva',               tags: [], terms: ['uva','uvetta','uva passa','grape','raisin','sultanina'] },
+    ]
+  },
+  {
+    id: 'verdure',
+    label: 'Verdure & Ortaggi',
+    icon: '🥦',
+    allergens: [
+      { id: 'asparagus',   label: 'Asparago',                      tags: [], terms: ['asparago','asparagi','asparagus','asperge'] },
+      { id: 'beetroot',    label: 'Barbabietola',                  tags: [], terms: ['barbabietola','beetroot','betterave'] },
+      { id: 'artichoke',   label: 'Carciofo',                      tags: [], terms: ['carciofo','carciofi','artichoke','artichaut'] },
+      { id: 'carrot',      label: 'Carota',                        tags: [], terms: ['carota','carote','carrot','carotte'] },
+      { id: 'cabbage',     label: 'Cavolo / Broccoli / Cavolfiore',tags: [], terms: ['cavolo','broccolo','broccoli','cavolfiore','cavolini','cauliflower','cabbage','chou','kale','cavolo verza','cavolo cappuccio'] },
+      { id: 'cucumber',    label: 'Cetriolo',                      tags: [], terms: ['cetriolo','cetriolino','cucumber','concombre','cornichon'] },
+      { id: 'onion-garlic',label: 'Cipolla / Aglio / Porro',       tags: [], terms: ['cipolla','aglio','porro','onion','garlic','leek','oignon','ail','poireau','scalogno','erba cipollina'] },
+      { id: 'fennel',      label: 'Finocchio',                     tags: [], terms: ['finocchio','fennel','fenouil'] },
+      { id: 'mushroom',    label: 'Funghi',                        tags: [], terms: ['fungo','funghi','mushroom','champignon','porcino','tartufo'] },
+      { id: 'lettuce',     label: 'Lattuga / Insalata',            tags: [], terms: ['lattuga','insalata','rucola','radicchio','indivia','lettuce','laitue','roquette'] },
+      { id: 'corn',        label: 'Mais / Granoturco',             tags: [], terms: ['mais','granoturco','corn','maïs','amido di mais','polenta','farina di mais','cornstarch'] },
+      { id: 'eggplant',    label: 'Melanzana',                     tags: [], terms: ['melanzana','melanzane','eggplant','aubergine'] },
+      { id: 'potato',      label: 'Patata',                        tags: [], terms: ['patata','patate','potato','pomme de terre','fecola di patate','fécule'] },
+      { id: 'pepper-veg',  label: 'Peperone',                      tags: [], terms: ['peperone','peperoni','capsicum','bell pepper','poivron'] },
+      { id: 'tomato',      label: 'Pomodoro',                      tags: [], terms: ['pomodoro','pomodori','tomato','tomate','concentrato di pomodoro','passata'] },
+      { id: 'spinach',     label: 'Spinaci',                       tags: [], terms: ['spinacio','spinaci','spinach','épinards'] },
+      { id: 'pumpkin',     label: 'Zucca',                         tags: [], terms: ['zucca','pumpkin','squash','courge'] },
+      { id: 'zucchini',    label: 'Zucchina',                      tags: [], terms: ['zucchina','zucchine','zucchini','courgette'] },
+    ]
+  },
+  {
+    id: 'spezie',
+    label: 'Spezie & Semi',
+    icon: '🌶️',
+    allergens: [
+      { id: 'anise',       label: 'Anice / Finocchietto', tags: [], terms: ['anice','finocchietto','anise','anis'] },
+      { id: 'cinnamon',    label: 'Cannella',             tags: [], terms: ['cannella','cinnamon','cannelle'] },
+      { id: 'clove',       label: 'Chiodo di garofano',   tags: [], terms: ['garofano','clove','girofle'] },
+      { id: 'coriander',   label: 'Coriandolo',           tags: [], terms: ['coriandolo','coriander','coriandre'] },
+      { id: 'cumin',       label: 'Cumino',               tags: [], terms: ['cumino','cumin','comino'] },
+      { id: 'turmeric',    label: 'Curcuma',              tags: [], terms: ['curcuma','turmeric'] },
+      { id: 'nutmeg',      label: 'Noce moscata',         tags: [], terms: ['noce moscata','nutmeg','muscade'] },
+      { id: 'paprika',     label: 'Paprika',              tags: [], terms: ['paprika'] },
+      { id: 'chili',       label: 'Peperoncino',          tags: [], terms: ['peperoncino','chili','chile','piment','cayenne','paprika piccante'] },
+      { id: 'celery',      label: 'Sedano',               tags: ['en:celery'],       terms: ['sedano','sedano rapa','celery','céleri'] },
+      { id: 'poppy',       label: 'Semi di papavero',     tags: [], terms: ['papavero','papaveri','poppy','pavot'] },
+      { id: 'sesame',      label: 'Semi di sesamo',       tags: ['en:sesame-seeds'], terms: ['sesamo','sesame','sésame','tahini','tahina'] },
+      { id: 'mustard',     label: 'Senape',               tags: ['en:mustard'],      terms: ['senape','mustard','moutarde'] },
+      { id: 'vanilla',     label: 'Vaniglia',             tags: [], terms: ['vaniglia','vanilla','vanille'] },
+      { id: 'ginger',      label: 'Zenzero',              tags: [], terms: ['zenzero','ginger','gingembre'] },
+    ]
+  },
+  {
+    id: 'additivi',
+    label: 'Additivi & Conservanti',
+    icon: '⚗️',
+    allergens: [
+      { id: 'annatto',     label: 'Annatto (E160b)',              tags: [], terms: ['annatto','e160b','bixina','norbixina'] },
+      { id: 'benzoates',   label: 'Benzoati (E210–E213)',         tags: [], terms: ['benzoato','benzoate','e210','e211','e212','e213'] },
+      { id: 'msg',         label: 'Glutammato monosodico (MSG)',  tags: [], terms: ['glutammato','glutamate','msg','e621'] },
+      { id: 'sulphites',   label: 'Solfiti / Anidride solforosa', tags: ['en:sulphur-dioxide-and-sulphites','en:sulphites'], terms: ['solfito','solfiti','anidride solforosa','sulphite','sulfite','e220','e221','e222','e223','e224','e225','e226','e227','e228'] },
+      { id: 'tartrazine',  label: 'Tartrazina (E102)',            tags: [], terms: ['tartrazina','tartrazine','e102'] },
+    ]
+  },
+];
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let selected = new Set(JSON.parse(localStorage.getItem('ac_selected') || '[]'));
+
+// customAllergens: [{id, label, catId, terms}]
+// migrazione da vecchio formato string[]
+let customAllergens = (() => {
+  const raw = JSON.parse(localStorage.getItem('ac_custom') || '[]');
+  if (raw.length === 0) return [];
+  if (typeof raw[0] === 'string') return []; // vecchio formato: scarta
+  return raw;
+})();
+
+let html5QrCode = null;
+let scanning    = false;
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function init() {
+  populateCatSelect();
+  renderCategories();
+  updateSummary();
+  loadFromSupabase(); // carica da Supabase e ri-renderizza se ci sono dati aggiornati
+}
+
+function populateCatSelect() {
+  const sel = document.getElementById('custom-cat-select');
+  CATEGORIES.forEach(cat => {
+    const opt = document.createElement('option');
+    opt.value = cat.id;
+    opt.textContent = cat.icon + ' ' + cat.label;
+    sel.appendChild(opt);
+  });
+}
+
+// ─── TAB ──────────────────────────────────────────────────────────────────────
+function showTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'scansiona') {
+    const total = selected.size + customAllergens.length;
+    document.getElementById('no-allergens-warn').classList.toggle('show', total === 0);
+  }
+}
+
+// ─── CATEGORIES ───────────────────────────────────────────────────────────────
+function renderCategories() {
+  const container = document.getElementById('categories-container');
+  container.innerHTML = '';
+  CATEGORIES.forEach(cat => {
+    const selCount = cat.allergens.filter(a => selected.has(a.id)).length;
+    const div = document.createElement('div');
+    div.className = 'category';
+    div.id = 'cat-' + cat.id;
+    div.innerHTML = `
+      <div class="category-header" onclick="toggleCategory('${cat.id}')">
+        <span class="cat-icon">${cat.icon}</span>
+        <div class="cat-info">
+          <div class="cat-label">${cat.label}</div>
+          <div class="cat-sub">${cat.allergens.length} allergeni</div>
+        </div>
+        <span class="cat-badge ${selCount > 0 ? 'active' : ''}" id="badge-${cat.id}">
+          ${selCount > 0 ? selCount + '/' + cat.allergens.length : cat.allergens.length}
+        </span>
+        <span class="cat-chevron">▼</span>
+      </div>
+      <div class="category-body" id="body-${cat.id}">
+        <div class="cat-actions">
+          <button class="btn-cat-action" onclick="selectAllCat('${cat.id}', false)">Deseleziona tutti</button>
+          <button class="btn-cat-action" onclick="selectAllCat('${cat.id}', true)">Seleziona tutti</button>
+        </div>
+        <div class="chip-grid" id="chips-${cat.id}"></div>
+      </div>
+    `;
+    container.appendChild(div);
+    renderChips(cat);
+  });
+}
+
+function renderChips(cat) {
+  const grid = document.getElementById('chips-' + cat.id);
+  grid.innerHTML = '';
+
+  // Chip standard
+  cat.allergens.forEach(a => {
+    const div = document.createElement('div');
+    div.className = 'chip' + (selected.has(a.id) ? ' selected' : '');
+    div.onclick = () => toggleAllergen(a.id, cat.id);
+    div.innerHTML = `<div class="chip-dot"></div><span class="chip-lbl">${a.label}</span>`;
+    grid.appendChild(div);
+  });
+
+  // Chip personalizzati (viola tratteggiati)
+  customAllergens.filter(c => c.catId === cat.id).forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'chip chip-custom' + (selected.has(c.id) ? ' selected' : '');
+    div.onclick = () => toggleCustom(c.id, cat.id);
+    div.innerHTML = `
+      <div class="chip-dot"></div>
+      <span class="chip-lbl">${c.label}</span>
+      <span class="chip-custom-badge">✎ mio</span>
+      <span class="chip-del" onclick="removeCustom(event,'${c.id}','${cat.id}')">×</span>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function toggleCategory(catId) {
+  const el = document.getElementById('cat-' + catId);
+  el.classList.toggle('open');
+}
+
+function toggleAllergen(id, catId) {
+  selected.has(id) ? selected.delete(id) : selected.add(id);
+  save();
+  const cat = CATEGORIES.find(c => c.id === catId);
+  renderChips(cat);
+  updateBadge(cat);
+  updateSummary();
+}
+
+function selectAllCat(catId, doSelect) {
+  const cat = CATEGORIES.find(c => c.id === catId);
+  cat.allergens.forEach(a => doSelect ? selected.add(a.id) : selected.delete(a.id));
+  customAllergens.filter(c => c.catId === catId).forEach(c => doSelect ? selected.add(c.id) : selected.delete(c.id));
+  save();
+  renderChips(cat);
+  updateBadge(cat);
+  updateSummary();
+}
+
+function updateBadge(cat) {
+  const catCustom   = customAllergens.filter(c => c.catId === cat.id);
+  const totalItems  = cat.allergens.length + catCustom.length;
+  const selRegular  = cat.allergens.filter(a => selected.has(a.id)).length;
+  const selCustom   = catCustom.filter(c => selected.has(c.id)).length;
+  const selCount    = selRegular + selCustom;
+  const badge = document.getElementById('badge-' + cat.id);
+  badge.textContent = selCount > 0 ? selCount + '/' + totalItems : totalItems;
+  badge.className = 'cat-badge' + (selCount > 0 ? ' active' : '');
+}
+
+function toggleCustom(id, catId) {
+  selected.has(id) ? selected.delete(id) : selected.add(id);
+  save();
+  const cat = CATEGORIES.find(c => c.id === catId);
+  renderChips(cat);
+  updateBadge(cat);
+  updateSummary();
+}
+
+function removeCustom(evt, id, catId) {
+  evt.stopPropagation();
+  customAllergens = customAllergens.filter(c => c.id !== id);
+  selected.delete(id);
+  saveCustom(); save();
+  const cat = CATEGORIES.find(c => c.id === catId);
+  renderChips(cat);
+  updateBadge(cat);
+  updateSummary();
+}
+
+function save()       { localStorage.setItem('ac_selected', JSON.stringify([...selected]));   syncToSupabase(); }
+function saveCustom() { localStorage.setItem('ac_custom',   JSON.stringify(customAllergens)); syncToSupabase(); }
+
+// ─── SUMMARY ──────────────────────────────────────────────────────────────────
+function updateSummary() {
+  const labels = getAllSelectedLabels();
+  const count  = labels.length;
+  document.getElementById('summary-count').textContent = count;
+  document.getElementById('summary-bar').classList.toggle('has-items', count > 0);
+  document.getElementById('summary-names').textContent =
+    count === 0 ? 'Nessuno ancora — seleziona dalle categorie qui sotto' : labels.join(' · ');
+}
+
+function getAllSelectedLabels() {
+  const labels = [];
+  CATEGORIES.forEach(cat => {
+    cat.allergens.filter(a => selected.has(a.id)).forEach(a => labels.push(a.label));
+    customAllergens.filter(c => c.catId === cat.id && selected.has(c.id)).forEach(c => labels.push(c.label));
+  });
+  return labels;
+}
+
+// ─── CUSTOM ALLERGEN ──────────────────────────────────────────────────────────
+function addCustomAllergen() {
+  const inp    = document.getElementById('custom-input');
+  const selEl  = document.getElementById('custom-cat-select');
+  const label  = inp.value.trim();
+  const catId  = selEl.value;
+
+  if (!label) { inp.focus(); return; }
+  if (!catId) { selEl.focus(); return; }
+
+  const duplicate = customAllergens.some(c => c.label.toLowerCase() === label.toLowerCase() && c.catId === catId);
+  if (duplicate) { inp.value = ''; return; }
+
+  const id = 'custom_' + Date.now();
+  const obj = { id, label, catId, terms: [label.toLowerCase()] };
+  customAllergens.push(obj);
+  selected.add(id);  // selezionato di default
+  saveCustom(); save();
+
+  inp.value = '';
+  selEl.value = '';
+
+  const cat = CATEGORIES.find(c => c.id === catId);
+  // Apri l'accordion della categoria se non è già aperta
+  if (!document.getElementById('cat-' + catId).classList.contains('open')) {
+    document.getElementById('cat-' + catId).classList.add('open');
+  }
+  renderChips(cat);
+  updateBadge(cat);
+  updateSummary();
+}
+
+// ─── SCANNER ─────────────────────────────────────────────────────────────────
+async function startScanner() {
+  if (scanning) return;
+  hideResult(); hideError();
+  try {
+    if (!html5QrCode) html5QrCode = new Html5Qrcode('reader');
+    await html5QrCode.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 260, height: 120 } },
+      onBarcodeDetected,
+      () => {}
+    );
+    scanning = true;
+    document.getElementById('btn-scan').style.display = 'none';
+    document.getElementById('btn-stop').style.display = '';
+    setStatus('Scanner attivo — inquadra il codice a barre', 'scanning');
+  } catch (err) {
+    showError('Impossibile avviare la fotocamera: ' + (err.message || err));
+  }
+}
+
+async function stopScanner() {
+  if (!scanning || !html5QrCode) return;
+  try { await html5QrCode.stop(); } catch(e) {}
+  scanning = false;
+  document.getElementById('btn-scan').style.display = '';
+  document.getElementById('btn-stop').style.display = 'none';
+  setStatus('Scanner inattivo', 'idle');
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById('scanner-status');
+  el.textContent = msg;
+  el.className = 'scanner-status ' + cls;
+}
+
+async function onBarcodeDetected(barcode) {
+  await stopScanner();
+  setStatus('Codice rilevato: ' + barcode, 'idle');
+  await lookupProduct(barcode);
+}
+
+async function lookupManual() {
+  const val = document.getElementById('manual-barcode').value.trim();
+  if (!val) return;
+  await lookupProduct(val);
+}
+
+// ─── OPEN FOOD FACTS ─────────────────────────────────────────────────────────
+async function lookupProduct(barcode) {
+  hideResult(); hideError(); showLoader(true);
+  try {
+    const url = `https://world.openfoodfacts.org/api/v2/product/${barcode}?fields=product_name,product_name_it,allergens_tags,traces_tags,ingredients_text_it,ingredients_text,image_front_small_url&lc=it`;
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error('Errore di rete (' + resp.status + ')');
+    const data = await resp.json();
+    if (data.status !== 1 || !data.product) {
+      showError(`Prodotto con codice <strong>${barcode}</strong> non trovato nel database Open Food Facts.<br><br>Verifica manualmente gli ingredienti sull'etichetta.`);
+      return;
+    }
+    analyzeProduct(barcode, data.product);
+  } catch (err) {
+    showError('Errore durante la ricerca: ' + (err.message || 'Connessione non disponibile'));
+  } finally {
+    showLoader(false);
+  }
+}
+
+// ─── ANALISI ──────────────────────────────────────────────────────────────────
+function analyzeProduct(barcode, product) {
+  const prodTags   = product.allergens_tags || [];
+  const tracesTags = product.traces_tags    || [];
+  const name        = product.product_name_it || product.product_name || '(nome non disponibile)';
+  const img         = product.image_front_small_url || '';
+  const ingredients = product.ingredients_text_it || product.ingredients_text || '';
+
+  const foundDanger = [];
+  const foundWarn   = [];
+
+  // Cerca in ingredienti + nome prodotto (fallback quando OFF non ha il campo ingredienti)
+  const searchText = [ingredients, name].filter(Boolean).join(' ').toLowerCase();
+
+  // Genera varianti singolare/plurale italiano di un termine
+  function italianForms(word) {
+    const w = word.toLowerCase();
+    const forms = new Set([w]);
+    if (w.endsWith('a'))  forms.add(w.slice(0,-1) + 'e');           // zucchina→zucchine, mandorla→mandorle
+    if (w.endsWith('e'))  { forms.add(w.slice(0,-1) + 'a');         // zucchine→zucchina
+                            forms.add(w.slice(0,-1) + 'i'); }       // noce→noci, pesche→peschi
+    if (w.endsWith('o'))  forms.add(w.slice(0,-1) + 'i');           // pomodoro→pomodori, fungo→funghi
+    if (w.endsWith('i'))  { forms.add(w.slice(0,-1) + 'o');         // pomodori→pomodoro
+                            forms.add(w.slice(0,-1) + 'e'); }       // noci→noce
+    return [...forms];
+  }
+
+  // Word-boundary senza lookbehind: paddiamo il testo con spazi e controlliamo
+  // che il termine sia circondato da caratteri non-lettera (gestisce *, ., :, ecc.)
+  // Controlla tutte le varianti singolare/plurale del termine
+  function textMatch(terms) {
+    const padded = ' ' + searchText + ' ';
+    return terms.some(t => {
+      return italianForms(t).some(form => {
+        const escaped = form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp('[^a-zàèéìòùäöüâêîôûëï]' + escaped + '[^a-zàèéìòùäöüâêîôûëï]', 'i');
+        return re.test(padded);
+      });
+    });
+  }
+
+  CATEGORIES.forEach(cat => {
+    cat.allergens.filter(a => selected.has(a.id)).forEach(a => {
+      const inTag   = a.tags.some(t => prodTags.includes(t));
+      const inTrace = a.tags.some(t => tracesTags.includes(t));
+      const inText  = (a.terms || []).length > 0 && textMatch(a.terms);
+
+      if (inTag || inText)  foundDanger.push({ label: a.label, type: 'danger' });
+      else if (inTrace)     foundWarn.push({ label: a.label, type: 'warn' });
+    });
+  });
+
+  // Controlla allergeni personalizzati attivi
+  customAllergens.filter(c => selected.has(c.id)).forEach(c => {
+    if (textMatch(c.terms)) foundDanger.push({ label: c.label, type: 'danger' });
+  });
+
+  // Rimuovi duplicati (es. "Glutine generico" + "Frumento" potrebbero matchare entrambi)
+  // Dedup per label normalizzata: "Fave" e "fava" → stessa chiave canonica
+  const labelKey = (label) => [...new Set(italianForms(label.toLowerCase().trim()))].sort()[0];
+  const dedup = (arr) => [...new Map(arr.map(x => [labelKey(x.label), x])).values()];
+  const dangers = dedup(foundDanger);
+  const warns   = dedup(foundWarn.filter(w => !dangers.find(d => d.label === w.label)));
+
+  // Banner
+  const banner   = document.getElementById('result-banner');
+  const iconEl   = document.getElementById('result-icon');
+  const titleEl  = document.getElementById('result-title');
+  const subtitleEl = document.getElementById('result-subtitle');
+  banner.className = 'result-banner';
+  if (dangers.length > 0) {
+    banner.classList.add('danger');
+    iconEl.textContent   = '🚫';
+    titleEl.textContent  = 'Non sicuro';
+    subtitleEl.textContent = 'Contiene allergeni presenti nella tua lista.';
+  } else if (warns.length > 0) {
+    banner.classList.add('warn');
+    iconEl.textContent   = '⚠️';
+    titleEl.textContent  = 'Attenzione';
+    subtitleEl.textContent = 'Può contenere tracce dei tuoi allergeni.';
+  } else {
+    banner.classList.add('safe');
+    iconEl.textContent   = '✅';
+    titleEl.textContent  = 'Probabilmente sicuro';
+    subtitleEl.textContent = 'Nessun tuo allergene rilevato nel prodotto.';
+  }
+
+  document.getElementById('product-name').textContent    = name;
+  document.getElementById('product-barcode').textContent = '# ' + barcode;
+
+  const imgEl = document.getElementById('product-image');
+  if (img) {
+    imgEl.src = img; imgEl.style.display = '';
+    imgEl.onerror = () => imgEl.style.display = 'none';
+  } else {
+    imgEl.style.display = 'none';
+  }
+
+  const list = document.getElementById('allergen-found-list');
+  list.innerHTML = '';
+  [...dangers, ...warns].forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'allergen-found-item ' + f.type;
+    div.innerHTML = `
+      <span>${f.type === 'danger' ? '🚫' : '⚠️'}</span>
+      <span>${f.label}</span>
+      <span style="margin-left:auto;font-size:11px">${f.type === 'danger' ? 'PRESENTE' : 'TRACCE'}</span>
+    `;
+    list.appendChild(div);
+  });
+
+  const ingBox = document.getElementById('ingredients-box');
+  if (ingredients) {
+    document.getElementById('ingredients-text').textContent = ingredients;
+    ingBox.style.display = '';
+  } else {
+    ingBox.style.display = 'none';
+  }
+
+  document.getElementById('result-card').classList.add('show');
+  document.getElementById('result-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ─── UI HELPERS ───────────────────────────────────────────────────────────────
+function showLoader(v) { document.getElementById('loader').classList.toggle('show', v); }
+function hideResult()  { document.getElementById('result-card').classList.remove('show'); }
+function showError(msg){ const el = document.getElementById('error-card'); el.innerHTML = '❌ ' + msg; el.classList.add('show'); }
+function hideError()   { document.getElementById('error-card').classList.remove('show'); }
+
+// ─── SUPABASE SYNC ────────────────────────────────────────────────────────────
+const SB_URL  = 'https://cjmybcxxtbfkutejabpm.supabase.co';
+const SB_KEY  = 'sb_publishable_t_FuNjc16RmUyyUX_mVTHg_gYJdinFU';
+const USER_ID = 'd0e9f39b-0c1a-4c04-bce0-fa3ba43c7d3e';
+const _sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+function setSyncStatus(s) {
+  const dot = document.getElementById('sync-dot');
+  if (!dot) return;
+  const map = { syncing: ['#f59e0b','Sincronizzazione…'], ok: ['#6DD5AB','Sincronizzato'], error: ['#ef4444','Errore di sync'] };
+  const [color, title] = map[s] || ['#2A6B4E',''];
+  dot.style.background = color;
+  dot.title = title;
+}
+
+async function loadFromSupabase() {
+  setSyncStatus('syncing');
+  try {
+    const { data } = await _sb
+      .from('user_preferences')
+      .select('selected_allergens, custom_allergens')
+      .eq('user_id', USER_ID)
+      .maybeSingle();
+    if (data) {
+      selected = new Set(data.selected_allergens || []);
+      const raw = data.custom_allergens || [];
+      customAllergens = Array.isArray(raw) && raw.length && typeof raw[0] === 'object' ? raw : [];
+      // aggiorna cache locale
+      localStorage.setItem('ac_selected', JSON.stringify([...selected]));
+      localStorage.setItem('ac_custom',   JSON.stringify(customAllergens));
+      // ri-renderizza con i dati aggiornati
+      renderCategories();
+      updateSummary();
+    }
+    setSyncStatus('ok');
+  } catch(e) {
+    console.warn('Supabase load failed:', e);
+    setSyncStatus('error');
+  }
+}
+
+let _syncTimer = null;
+function syncToSupabase() {
+  setSyncStatus('syncing');
+  clearTimeout(_syncTimer);
+  _syncTimer = setTimeout(async () => {
+    try {
+      await _sb.from('user_preferences').upsert({
+        user_id: USER_ID,
+        selected_allergens: [...selected],
+        custom_allergens:   customAllergens,
+        updated_at:         new Date().toISOString()
+      }, { onConflict: 'user_id' });
+      setSyncStatus('ok');
+    } catch(e) {
+      console.warn('Supabase sync failed:', e);
+      setSyncStatus('error');
+    }
+  }, 800);
+}
+
+// ─── START ────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
